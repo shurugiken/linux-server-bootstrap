@@ -1,0 +1,28 @@
+# Environment and secrets — never commit these
+.env
+*.env
+.env.*
+!.env.example
+
+# SSH private keys
+*.pem
+*.key
+id_rsa
+id_ed25519
+id_ecdsa
+
+# Logs produced during bootstrap
+*.log
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temp files
+*.tmp
+*.bak

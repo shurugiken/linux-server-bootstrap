@@ -1,0 +1,71 @@
+# =============================================================================
+# templates/app.service
+#
+# Example systemd service unit for a Python application.
+#
+# Usage:
+#   1. Copy to /etc/systemd/system/YOUR_APP.service
+#   2. Replace every placeholder (APP_NAME, APP_USER, etc.) with real values
+#   3. systemctl daemon-reload
+#   4. systemctl enable --now YOUR_APP.service
+#
+# If you want this service run on a schedule rather than continuously,
+# use app.timer alongside this file and remove the [Install] WantedBy line.
+# =============================================================================
+
+[Unit]
+# Human-readable name shown in systemctl output and journalctl
+Description=APP_DESCRIPTION
+
+# Wait until the network is up before starting (remove if not needed)
+After=network.target
+
+# Optional: restart after a dependency service restarts
+# After=postgresql.service
+
+[Service]
+# Run as a non-root user — never run application services as root
+User=APP_USER
+Group=APP_USER
+
+# Working directory for the process (relative paths in ExecStart resolve here)
+WorkingDirectory=APP_WORKDIR
+
+# Full path to the executable + arguments
+# For a Python app in a venv: /opt/myapp/venv/bin/python /opt/myapp/main.py
+ExecStart=APP_EXEC
+
+# Restart the process if it crashes (exits non-zero or is killed by a signal)
+# Use "on-failure" for timer-driven one-shot tasks (don't restart on success)
+Restart=always
+RestartSec=10
+
+# Pass environment variables to the process.
+# Prefer an EnvironmentFile for secrets so they don't appear in 'systemctl show'.
+# EnvironmentFile=/opt/myapp/.env
+Environment="LOG_LEVEL=INFO"
+Environment="APP_ENV=production"
+
+# --------------------------------------------------------------------------
+# Security hardening directives
+# These restrict what the service process can do even if it is compromised.
+# --------------------------------------------------------------------------
+
+# Prevent the process from gaining new privileges via setuid/setgid binaries
+NoNewPrivileges=yes
+
+# Give the service its own private /tmp (prevents /tmp race attacks)
+PrivateTmp=yes
+
+# Mount /usr, /boot, /etc read-only (prevents the service from modifying OS files)
+ProtectSystem=strict
+
+# Explicitly allow write access to the app's own directory
+ReadWritePaths=APP_WORKDIR
+
+# Prevent writing to the home directories of other users
+ProtectHome=yes
+
+[Install]
+# This service starts automatically at multi-user (normal) boot
+WantedBy=multi-user.target
