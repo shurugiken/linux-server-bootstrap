@@ -1,6 +1,6 @@
 # linux-server-bootstrap
 
-An idempotent Bash script that takes a fresh Ubuntu 24.04 server from bare install to a hardened, production-ready baseline in one run. Built as a homelab learning project to practice Linux sysadmin fundamentals: user management, SSH hardening, firewall configuration, intrusion prevention, and automated security patching.
+An idempotent Bash script that takes a fresh Ubuntu 24.04 server from bare install to a hardened, repeatable baseline in one run. Built as a homelab learning project to practice Linux sysadmin fundamentals: user management, SSH hardening, firewall configuration, intrusion prevention, and automated security patching.
 
 ---
 
