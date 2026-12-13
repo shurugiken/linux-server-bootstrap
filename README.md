@@ -1,18 +1,20 @@
 # linux-server-bootstrap
 
+## What it does
+
 An idempotent Bash script that takes a fresh Ubuntu 24.04 server from bare install to a hardened, repeatable baseline in one run. Built as a homelab learning project to practice Linux sysadmin fundamentals: user management, SSH hardening, firewall configuration, intrusion prevention, and automated security patching.
 
 ---
 
 ## Why This Exists
 
-Every time you spin up a new VPS or bare-metal server, the same checklist applies: lock down SSH, add a firewall, prevent brute-force attacks, keep the OS patched. Doing this manually is error-prone and slow. This script encodes that checklist as repeatable, reviewable code — infrastructure-as-code at the shell level.
+Every time you spin up a new VPS or bare-metal server, the same checklist applies: lock down SSH, add a firewall, prevent brute-force attacks, keep the OS patched. Doing this manually is error-prone and slow. This script encodes that checklist as repeatable, reviewable code (infrastructure-as-code at the shell level).
 
-Running the same script twice produces the same result (**idempotency**) — no double-installed packages, no duplicate users, no overwritten config that was already correct.
+Running the same script twice produces the same result (**idempotency**): no double-installed packages, no duplicate users. The script still rewrites SSH settings.
 
 ---
 
-## What It Does
+## Steps
 
 | Step | What happens | Threat mitigated |
 |---|---|---|
@@ -43,7 +45,7 @@ Running the same script twice produces the same result (**idempotency**) — no 
 
 ### 1. Copy your SSH public key to the server
 
-Do this **before** running the script, or pass it as a parameter:
+Install it in the service account's `authorized_keys` **before** running the script, or set `SSH_PUBLIC_KEY` in the script:
 
 ```bash
 # On your local machine:
@@ -81,19 +83,22 @@ sudo whoami  # should print: root
 
 ### 4. Deploying a Python app as a systemd service
 
-The script exposes a reusable `install_python_app_service` function and ships example templates in `templates/`:
+`bootstrap.sh` has a helper for this called `install_python_app_service`. Loading the script with `source` does not run the server setup, so you can call the helper on its own:
 
 ```bash
-# Example: deploy a Python app called "myapp"
-install_python_app_service \
-  --name       myapp \
-  --user       svcuser \
-  --workdir    /opt/myapp \
-  --exec       "/opt/myapp/venv/bin/python /opt/myapp/main.py" \
-  --timer-oncalendar "*:0/15"  # run every 15 minutes (omit for continuous service)
+# Example: run a Python app called "myapp" every 15 minutes
+sudo bash -c '
+  source /root/bootstrap.sh
+  install_python_app_service \
+    --name       myapp \
+    --user       svcuser \
+    --workdir    /opt/myapp \
+    --exec       "/opt/myapp/venv/bin/python /opt/myapp/main.py" \
+    --timer-oncalendar "*:0/15"  # leave this out for an always-on service
+'
 ```
 
-This copies the templates, substitutes the variables, reloads systemd, and enables the unit.
+The function writes the units from inline definitions, reloads systemd, and enables the unit.
 
 ---
 
@@ -106,6 +111,8 @@ linux-server-bootstrap/
 ├── templates/
 │   ├── app.service          # systemd service unit template
 │   └── app.timer            # systemd timer unit template
+├── tests/
+│   └── bootstrap.test.sh    # Runs the functions with stub commands
 └── .gitignore
 ```
 
@@ -113,12 +120,24 @@ linux-server-bootstrap/
 
 ## Extending the Script
 
-- Add more UFW rules (e.g., `ufw allow 443/tcp`) in the `configure_firewall` function
+- Open more ports with `EXTRA_UFW_RULES` in the CONFIG section, for example `80/tcp 443/tcp`
 - Adjust the fail2ban ban time and threshold in `configure_fail2ban`
 - Install additional packages in `install_base_packages`
 - The `install_python_app_service` function works for any executable, not just Python
 
 ---
+
+## Current limitations
+
+- Password login gets turned off even when no SSH key was given. Set `SSH_PUBLIC_KEY` first or you can lock yourself out.
+- It edits `sshd_config` and checks the syntax. On some Ubuntu cloud images, a file in `sshd_config.d` is read first and can keep password login on.
+- Existing fail2ban and unattended-upgrades settings are left alone, so changes in the script do not reach a server that already has those files.
+- The systemd units come from text inside `bootstrap.sh`. Editing the files in `templates/` changes nothing.
+
+## What's next
+
+- Stop before touching SSH when the service account has no usable key.
+- Read back the live settings with `sshd -T` and fail if password login is still on.
 
 ## Skills Demonstrated
 
