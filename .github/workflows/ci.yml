@@ -7,3 +7,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Bash syntax check
         run: bash -n bootstrap.sh
+      - name: Test firewall rules and SSH rollback
+        run: bash tests/bootstrap.test.sh

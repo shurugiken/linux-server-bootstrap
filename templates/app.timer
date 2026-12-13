@@ -19,9 +19,7 @@
 [Unit]
 Description=Run APP_DESCRIPTION on schedule
 
-# The timer and the service it activates share the same base name.
-# systemd resolves APP_NAME.service automatically.
-Requires=APP_NAME.service
+# The timer activates the service with the same base name.
 
 [Timer]
 # OnCalendar uses systemd.time(7) calendar syntax.

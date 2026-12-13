@@ -182,14 +182,12 @@ create_service_user() {
 harden_ssh() {
   log_info "Hardening SSH configuration..."
 
-  local sshd_config="/etc/ssh/sshd_config"
-  local backup="/etc/ssh/sshd_config.bak.$(date +%Y%m%d%H%M%S)"
+  local sshd_config="${SSHD_CONFIG:-/etc/ssh/sshd_config}"
+  local backup
 
-  # Backup the original config if no backup exists yet
-  if ! ls /etc/ssh/sshd_config.bak.* &>/dev/null; then
-    cp "${sshd_config}" "${backup}"
-    log_info "  Backed up original sshd_config to ${backup}"
-  fi
+  backup=$(mktemp "${sshd_config}.bak.XXXXXXXX") || return 1
+  cp -p "${sshd_config}" "${backup}" || return 1
+  log_info "  Backed up sshd_config to ${backup}"
 
   # Helper: set (or replace) a directive in sshd_config
   # Usage: set_ssh_option KEY VALUE
@@ -243,7 +241,7 @@ harden_ssh() {
     log_info "  SSH service restarted."
   else
     log_error "  sshd config validation FAILED. Restoring backup."
-    cp "${backup}" "${sshd_config}"
+    cp -p "${backup}" "${sshd_config}" || return 1
     systemctl restart ssh
     exit 1
   fi
@@ -272,7 +270,10 @@ configure_firewall() {
 
   # Apply any additional rules from EXTRA_UFW_RULES
   if [[ -n "${EXTRA_UFW_RULES}" ]]; then
-    for rule in ${EXTRA_UFW_RULES}; do
+    local rule
+    local -a rules
+    IFS=$' \t\n' read -r -d '' -a rules <<< "${EXTRA_UFW_RULES}" || true
+    for rule in "${rules[@]}"; do
       # Only add the rule if it isn't already present
       if ! ufw status | grep -qw "${rule}"; then
         ufw allow "${rule}"
@@ -432,8 +433,9 @@ install_python_app_service() {
 
   [[ -z "${app_description}" ]] && app_description="${app_name} service"
 
-  local service_file="/etc/systemd/system/${app_name}.service"
-  local timer_file="/etc/systemd/system/${app_name}.timer"
+  local systemd_dir="${SYSTEMD_DIR:-/etc/systemd/system}"
+  local service_file="${systemd_dir}/${app_name}.service"
+  local timer_file="${systemd_dir}/${app_name}.timer"
 
   log_info "Installing systemd service for '${app_name}'..."
 
@@ -472,13 +474,13 @@ EOF
     cat > "${timer_file}" <<EOF
 [Unit]
 Description=Run ${app_description} on schedule
-Requires=${app_name}.service
 
 [Timer]
 # OnCalendar syntax: see systemd.time(7)
 # Examples: daily, hourly, *:0/15 (every 15 min), Mon *-*-* 09:00
 OnCalendar=${timer_oncalendar}
-Persistent=true   # Run missed executions after downtime
+# Run missed executions after downtime
+Persistent=true
 
 [Install]
 WantedBy=timers.target
@@ -535,4 +537,7 @@ main() {
   log_info ""
 }
 
-main "$@"
+# A top-level return succeeds when the file is sourced.
+if ! (return 0 2>/dev/null); then
+  main "$@"
+fi
